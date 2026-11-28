@@ -17,7 +17,13 @@ python scripts/package_skills.py --output-dir dist
 
 ## 改动范围
 
-- 成文目标只改 `shared/core.md`；Guide 和 Audit 入口链接它。
+- 成文目标改 `shared/core.md`，基础读取要求改 `shared/protocols/reading.md`。构建时两份文件分别嵌入三个入口。
 - 判定口径改对应 `shared/standards/` 文件，并更新相关 evals 用例。
-- 加载表改执行入口；刷新事件改 `shared/protocols/context.md`；工具结果处理改 `shared/tooling/documents.md`。
-- 使用者可见的行为变化写入 `CHANGELOG.md` 的 Unreleased。发版时把它收进带日期的版本节，再打 `vMAJOR.MINOR.PATCH` 标签。
+- 加载表改执行入口，刷新事件改 `shared/protocols/context.md`，工具结果处理改 `shared/tooling/documents.md`。必读资料由加载表直接链接，方法与标准可附单向回查链接。
+- 使用者可见的行为变化写入 `CHANGELOG.md` 的 Unreleased。
+
+## 发版
+
+1. 将 `VERSION` 更新为待发布的版本号，并把本次变更整理进带日期的 Changelog 版本节。
+2. 通过测试、源码校验和打包检查，将发版改动合入 `main`。
+3. 在 `main` 上包含发版改动的提交打 `vMAJOR.MINOR.PATCH` 标签并推送。Release 工作流核对标签、`VERSION` 和 Changelog，再构建并发布安装包。

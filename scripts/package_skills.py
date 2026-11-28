@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from graphlib import CycleError, TopologicalSorter
 import hashlib
 import os
 from pathlib import Path
@@ -17,8 +18,14 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 EXECUTION = ('academic-writing-guide', 'academic-writing-audit')
 ALL_SKILLS = ('academic-writing',) + EXECUTION
-DOMAINS = ('evidence', 'organization', 'prose', 'visuals', 'citations', 'consistency')
+DOMAINS = ('evidence', 'organization', 'titles', 'prose', 'prose-format', 'visuals', 'citations', 'consistency')
 SCRIPTS = ('lint_tex.py', 'lint_text.py', 'language_checks.py')
+EMBED_SOURCES = {'CORE': 'shared/core.md', 'READING': 'shared/protocols/reading.md'}
+EMBED_LINE = re.compile(
+    r'^\[[^\]\n]+\]\((?P<path>[^\s)]+)\)[ \t]+(?P<marker><!-- EMBED:(?P<name>[A-Z]+) -->)[ \t]*$',
+    re.M,
+)
+ROUTE_SECTION = re.compile(r'^## 按当前操作加载[ \t]*\n(.*?)(?=^#{1,2} |\Z)', re.M | re.S)
 SKIP = {'.git', 'dist', '__pycache__', '.DS_Store', '.pytest_cache', '.venv'}
 RULE_ID = re.compile(r'^## ((?:EVID|ORG|PROSE|VIS|CITE|CONS)-\d{2})\b', re.M)
 LINK = re.compile(r'(?<!!)\[[^\]\n]*\]\(([^\s)]+)(?:\s+"[^"]*")?\)')
@@ -39,22 +46,23 @@ def files(root: Path):
             yield path
 
 
-def rewrite_outside_fences(text: str, replace) -> str:
-    """Visit the repository's inline Markdown links, leaving code examples intact."""
-    output = []
+def markdown_lines(text: str):
+    """Yield each line and whether it is outside a fenced example."""
     fence = None
     for line in text.splitlines(keepends=True):
         marker = re.match(r'^\s*(`{3,}|~{3,})', line)
+        yield line, fence is None and marker is None
         if fence:
-            output.append(line)
             if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence):
                 fence = None
         elif marker:
             fence = marker[1]
-            output.append(line)
-        else:
-            output.append(LINK.sub(replace, line))
-    return ''.join(output)
+
+
+def rewrite_outside_fences(text: str, replace) -> str:
+    """Visit the repository's inline Markdown links, leaving code examples intact."""
+    return ''.join(LINK.sub(replace, line) if visible else line
+                   for line, visible in markdown_lines(text))
 
 
 def local_target(source: Path, path: str) -> Path:
@@ -117,11 +125,97 @@ def standard_ids(root: Path) -> set[str]:
     return ids
 
 
-def validate_source(root: Path) -> None:
-    validate_entry(root / 'SKILL.md', 'academic-writing')
+def local_links(source: Path, text: str) -> set[Path]:
+    targets: set[Path] = set()
+
+    def collect(match):
+        url = urlsplit(match[1])
+        if not url.scheme and not url.netloc and url.path:
+            targets.add(local_target(source, url.path))
+        return match[0]
+
+    rewrite_outside_fences(text, collect)
+    return targets
+
+
+def entry_paths(root: Path) -> dict[str, Path]:
+    return {'academic-writing': root / 'SKILL.md'} | {
+        name: root / 'skills' / name / 'SKILL.md' for name in EXECUTION
+    }
+
+
+def check_embed_slots(root: Path, entry: Path, text: str) -> None:
+    for name in EMBED_SOURCES:
+        marker = f'<!-- EMBED:{name} -->'
+        count = text.count(marker)
+        if count != 1:
+            reason = 'missing' if count == 0 else 'duplicate'
+            raise PackageError(f'{entry}: {reason} embed marker {marker}')
+    for line, visible in markdown_lines(text):
+        if '<!-- EMBED:' not in line:
+            continue
+        match = EMBED_LINE.fullmatch(line.rstrip('\n')) if visible else None
+        if not match or match['name'] not in EMBED_SOURCES:
+            raise PackageError(f'{entry}: embed marker must follow its source link on a separate line')
+        if local_target(entry, match['path']) != root / EMBED_SOURCES[match['name']]:
+            raise PackageError(f'{entry}: wrong source for {match["marker"]}')
+
+
+def check_routes(root: Path, entries: dict[str, Path]) -> None:
+    shared = {root / 'assets/writing-state.md'}
+    shared.update(
+        path for folder in ('standards', 'protocols', 'tooling')
+        for path in files(root / 'shared' / folder)
+        if path.suffix == '.md' and path.relative_to(root).as_posix() not in EMBED_SOURCES.values()
+    )
+    coordinator = entries['academic-writing']
+    role_targets = local_links(coordinator, EMBED_LINE.sub('', coordinator.read_text(encoding='utf-8-sig')))
+    if role_targets != {entries[name] for name in EXECUTION}:
+        raise PackageError(f'{coordinator}: coordinator must link directly to both role entries')
+
     for name in EXECUTION:
-        validate_entry(root / 'skills' / name / 'SKILL.md', name)
-    for resource in ('LICENSE', 'shared/core.md', 'shared/protocols/context.md'):
+        entry = entries[name]
+        text = ''.join(line if visible else '\n'
+                       for line, visible in markdown_lines(entry.read_text(encoding='utf-8-sig')))
+        sections = ROUTE_SECTION.findall(text)
+        if len(sections) != 1:
+            raise PackageError(f'{entry}: expected one loading table under 按当前操作加载')
+        rows = '\n'.join(line for line in sections[0].splitlines() if line.startswith('|'))
+        targets = local_links(entry, rows)
+        required = shared | {
+            path for path in files(entry.parent / 'references') if path.suffix == '.md'
+        }
+        if missing := required - targets:
+            names = ', '.join(path.relative_to(root).as_posix() for path in sorted(missing))
+            raise PackageError(f'{entry}: missing direct route for {names}')
+        if targets - required:
+            raise PackageError(f'{entry}: loading table must link to local reference files')
+
+
+def check_reference_cycles(root: Path) -> None:
+    resources = {root / 'SKILL.md'}
+    resources.update(
+        path for folder in ('skills', 'shared', 'assets')
+        for path in files(root / folder) if path.suffix == '.md'
+    )
+    graph = {
+        path: (local_links(path, path.read_text(encoding='utf-8-sig')) & resources) - {path}
+        for path in sorted(resources)
+    }
+    try:
+        TopologicalSorter(graph).prepare()
+    except CycleError as error:
+        cycle = ' -> '.join(path.relative_to(root).as_posix() for path in error.args[1])
+        raise PackageError(f'link cycle: {cycle}') from error
+
+
+def validate_source(root: Path) -> None:
+    root = root.resolve()
+    entries = entry_paths(root)
+    for name, entry in entries.items():
+        validate_entry(entry, name)
+        check_embed_slots(root, entry, entry.read_text(encoding='utf-8-sig'))
+    for resource in ('LICENSE', 'shared/protocols/context.md', *EMBED_SOURCES.values()):
         if not (root / resource).is_file():
             raise PackageError(f'Missing resource: {resource}')
     for script in SCRIPTS:
@@ -129,6 +223,8 @@ def validate_source(root: Path) -> None:
             raise PackageError(f'Missing script: {script}')
     standard_ids(root)
     check_links(root)
+    check_routes(root, entries)
+    check_reference_cycles(root)
 
 
 def file_mapping(root: Path, stage: Path, name: str) -> dict[Path, Path]:
@@ -165,17 +261,36 @@ def rewrite_links(text: str, source: Path, destination: Path,
     return rewrite_outside_fences(text, replace)
 
 
+def render_entry(root: Path, source: Path, destination: Path,
+                 mapping: dict[Path, Path], text: str) -> str:
+    entry = rewrite_links(EMBED_LINE.sub(r'\g<marker>', text), source, destination, mapping)
+    for name, resource in EMBED_SOURCES.items():
+        path = root / resource
+        content = path.read_text(encoding='utf-8-sig').strip()
+        if not content.startswith('# ') or '<!-- EMBED:' in content:
+            raise PackageError(f'{path}: embedded source must start with a heading and contain no embed markers')
+        section = ''.join(re.sub(r'^(#{1,5}) ', r'#\1 ', line) if visible else line
+                          for line, visible in markdown_lines(content))
+        entry = entry.replace(f'<!-- EMBED:{name} -->', rewrite_links(section, path, destination, mapping))
+    if '<!-- EMBED:' in entry:
+        raise PackageError(f'{source}: unexpanded embed marker')
+    return entry
+
+
 def stage_all(root: Path, stage: Path) -> None:
-    entries = {root / 'SKILL.md': stage / 'academic-writing/SKILL.md'}
-    entries.update({root / 'skills' / n / 'SKILL.md': stage / n / 'SKILL.md'
-                    for n in EXECUTION})
+    entries = {path: stage / name / 'SKILL.md' for name, path in entry_paths(root).items()}
     for name in ALL_SKILLS:
         mapping = file_mapping(root, stage, name)
+        links = mapping | entries if name == 'academic-writing' else mapping
         for source, destination in mapping.items():
-            data = source.read_bytes()
-            if source.suffix == '.md':
-                text = rewrite_links(data.decode('utf-8'), source, destination, entries | mapping)
-                data = text.encode('utf-8')
+            if source in entries:
+                text = source.read_text(encoding='utf-8-sig')
+                data = render_entry(root, source, destination, links, text).encode('utf-8')
+            elif source.suffix == '.md':
+                text = source.read_bytes().decode('utf-8-sig')
+                data = rewrite_links(text, source, destination, links).encode('utf-8')
+            else:
+                data = source.read_bytes()
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(data)
     check_links(stage)

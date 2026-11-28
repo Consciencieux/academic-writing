@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 dist/
 evals/runs/
+.venv/
 
 *.aux
 *.bbl
