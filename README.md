@@ -12,7 +12,7 @@
 
 ## 论文题名与章节标题
 
-拟题、修改目录或精简小标题可直接使用 Guide。它按研究对象、必要范围和章节职责形成名称，提供[标题方法](skills/academic-writing-guide/references/headings.md)及材料示例。Audit 根据[组织标准](shared/standards/organization.md)检查完整的 14 类标题问题，包括朴素措辞中的内容模糊和搭配失真。
+拟题、修改目录或精简小标题可直接使用 Guide。它按研究对象、必要范围和章节职责形成名称，提供[标题方法](skills/academic-writing-guide/references/headings.md)及材料示例。Audit 根据[标题标准](shared/standards/titles.md)检查完整的 14 类标题问题，包括朴素措辞中的内容模糊和搭配失真。
 
 主标题与小标题分别处理；长度参考不代替研究范围和语义判断。只改标题时，正文、数据和引用保持原有内容。
 

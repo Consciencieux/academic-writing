@@ -19,15 +19,14 @@ import language_checks
 
 
 class RepositoryTests(unittest.TestCase):
+    def copy_source(self, directory):
+        return shutil.copytree(
+            ROOT, Path(directory) / 'repo',
+            ignore=shutil.ignore_patterns('dist', '__pycache__', '.git', '.venv', 'runs'),
+        )
+
     def test_source_validation(self):
         package.validate_source(ROOT)
-
-    def test_entries_reference_shared_core(self):
-        core = (ROOT / 'shared/core.md').read_text(encoding='utf-8').strip()
-        for name in package.EXECUTION:
-            text = (ROOT / 'skills' / name / 'SKILL.md').read_text(encoding='utf-8')
-            self.assertIn('(../../shared/core.md)', text)
-            self.assertNotIn(core, text)
 
     def test_yaml_quotes_and_multiline_description(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -41,13 +40,30 @@ class RepositoryTests(unittest.TestCase):
             path.write_text('---\nname: sample\ndescription: Example\n---\n' + 'An instruction.\n' * 510, encoding='utf-8')
             package.validate_entry(path, 'sample')
 
-    def test_missing_embed_marker_rejected(self):
+    def test_requires_one_embed_marker_per_source(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / 'repo'
-            shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns('dist', '__pycache__', '.git'))
-            p = root / 'SKILL.md'
-            p.write_text(p.read_text(encoding='utf-8').replace('<!-- EMBED:CORE -->', ''), encoding='utf-8')
-            with self.assertRaisesRegex(package.PackageError, 'missing embed marker'):
+            root = self.copy_source(temp)
+            entry = root / 'SKILL.md'
+            original = entry.read_text(encoding='utf-8')
+            marker = '<!-- EMBED:CORE -->'
+            for problem, text in (
+                ('missing', original.replace(marker, '')),
+                ('duplicate', original + '\n' + marker + '\n'),
+            ):
+                with self.subTest(problem=problem):
+                    entry.write_text(text, encoding='utf-8')
+                    with self.assertRaisesRegex(package.PackageError, f'{problem} embed marker'):
+                        package.validate_source(root)
+
+    def test_indirect_reference_does_not_replace_a_loading_route(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self.copy_source(temp)
+            entry = root / 'skills/academic-writing-guide/SKILL.md'
+            entry.write_text(
+                entry.read_text(encoding='utf-8').replace('[标题方法](references/headings.md)', '标题方法'),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(package.PackageError, r'missing direct route.*headings\.md'):
                 package.validate_source(root)
 
     def test_bad_link_reports_target(self):
@@ -102,16 +118,21 @@ class RepositoryTests(unittest.TestCase):
                     archive.extractall(dst)
                     expected = set(package.ALL_SKILLS) if name == 'academic-writing-skills' else {name}
                     self.assertEqual({p.split('/')[0] for p in archive.namelist()}, expected)
+                for member in expected:
+                    entry_built = (dst / member / 'SKILL.md').read_text(encoding='utf-8')
+                    entry_content = re.sub(r'^#{1,6} ', '', entry_built, flags=re.M)
+                    for resource in ('shared/core.md', 'shared/protocols/reading.md'):
+                        original = (ROOT / resource).read_text(encoding='utf-8')
+                        resident = re.sub(r'^#{1,6} ', '', original, flags=re.M).strip()
+                        self.assertEqual(entry_content.count(resident), 1)
+                    self.assertEqual(len(re.findall(r'^# ', entry_built, re.M)), 1)
+                    self.assertNotIn('<!-- EMBED:', entry_built)
                 package.check_links(dst)
                 roles = package.EXECUTION if name == 'academic-writing-skills' else (name,)
                 for role in roles:
                     base = dst / role
                     self.assertEqual((base / 'shared/core.md').read_bytes(), (ROOT / 'shared/core.md').read_bytes())
                     self.assertIn('ORG-08', (base / 'shared/standards/titles.md').read_text(encoding='utf-8'))
-                    entry_built = (base / 'SKILL.md').read_text(encoding='utf-8')
-                    self.assertIn('常驻成文核心', entry_built)
-                    self.assertIn('常驻读取要求', entry_built)
-                    self.assertNotIn('<!-- EMBED:', entry_built)
                     if role == 'academic-writing-guide':
                         self.assertTrue((base / 'references/headings.md').is_file())
                     sample = root / 'sample.md'

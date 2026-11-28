@@ -5,42 +5,31 @@ description: 只读审查中文学术文稿。检查论文题名、章节命名�
 
 # 学术文稿审查
 
-阅读现有文稿，形成可定位的诊断。Guide 负责实际正文修订。
+阅读用户指定的文稿范围，从原文和材料确认问题。只读审查交付诊断，已有授权的修订交给 Guide 执行。
 
-## 持续关注的判断
+[先完整读取成文核心](../../shared/core.md) <!-- EMBED:CORE -->
 
-先理解作者的研究问题、实际材料和段落作用，再判断证据、论证与表达。保留有依据的明确结论、真实负结果和必要限制。对黑话、电报体、机械对仗、装饰性强调与防御性尾句，依据完整标准中的判定和例外检查具体语境。
+[再完整读取基础读取要求](../../shared/protocols/reading.md) <!-- EMBED:READING -->
 
-用户指定的范围决定本次检查对象。只读审查交付诊断；已授权的修订交给 Guide 执行。同一根因的表现合并为可实施的处理建议。
+## 按当前操作加载
 
-<!-- EMBED:CORE -->
+| 检查对象 | 完整读取的资料 |
+| --- | --- |
+| 所有审查任务 | [审查方法](references/review-methods.md) |
+| 中文句段、黑话、电报体与否定 | [语言标准](../../shared/standards/prose.md) |
+| 数据叙述、括号与破折号、加粗与引号、工程材料转写或过程播报 | [格式与元话语标准](../../shared/standards/prose-format.md) |
+| 论文题名、目录与各级标题 | [标题标准](../../shared/standards/titles.md)、[语言标准](../../shared/standards/prose.md) |
+| 核对事实、推断、计算、评价或结论范围，包括标题中的发现和贡献 | [证据标准](../../shared/standards/evidence.md) |
+| 章节职责、内容散落、篇幅、空栏目 | [组织标准](../../shared/standards/organization.md) |
+| 图表行列、长单元格、图注与实际呈现 | [图表标准](../../shared/standards/visuals.md) |
+| 引文、来源支持、引用系统与声明 | [引证标准](../../shared/standards/citations.md) |
+| 重复维护、删除残留与失效引用 | [一致性标准](../../shared/standards/consistency.md) |
+| 文稿读取、候选检查或查看成品 | [文稿工具](../../shared/tooling/documents.md) |
+| TeX 源文件、编译或渲染 | [LaTeX 操作](../../shared/tooling/latex.md)、[文稿工具](../../shared/tooling/documents.md) |
+| 跨章或分阶段工作、交接与恢复 | [上下文协议](../../shared/protocols/context.md) |
+| 首次建立长期工作记录 | [工作状态片段](../../assets/writing-state.md) |
 
-<!-- EMBED:CTX -->
-
-## 启动与完整读取
-
-若入口尚未嵌入，先完整读取[成文核心](../../shared/core.md)和[上下文协议](../../shared/protocols/context.md)；已内置时直接复用。随后完整读取[审查方法](references/review-methods.md)，明确文稿版本、授权范围及当前阅读位置。
-
-按当前检查对象选择下表资料，在相应检查开始前完整读取。一般全文审查读取全部适用标准，中文语言检查必须完整读取[语言标准](../../shared/standards/prose.md)。同一检查匹配多行时合并读取；从 Guide 交接的资源按上下文协议判断是否可以复用。
-
-完整读取、截断接续与回读范围依[上下文协议](../../shared/protocols/context.md)；首次读取须覆盖其中的判定、例外和示范。
-
-## 按检查对象加载
-
-| 检查对象 | 依赖 | 完整读取的材料 |
-| --- | --- | --- |
-| 中文句段、黑话、电报体、否定、强调与元话语 | `[必需]` | [语言](../../shared/standards/prose.md)、[格式与元话语](../../shared/standards/prose-format.md) |
-| 论文题名、目录、章节标题及其范围 | `[条件]` | [标题](../../shared/standards/titles.md)、[语言](../../shared/standards/prose.md)；标题包含结论或贡献时另读[证据](../../shared/standards/evidence.md) |
-| 事实、推断、计算、评价、结论范围 | `[条件]` | [证据](../../shared/standards/evidence.md) |
-| 章节职责、内容散落、篇幅、空栏目 | `[条件]` | [组织](../../shared/standards/organization.md) |
-| 图表行列、长单元格、图注与实际呈现 | `[条件]` | [图表](../../shared/standards/visuals.md)，中文部分使用语言标准 |
-| 引文、来源支持、引用系统与声明 | `[条件]` | [引证](../../shared/standards/citations.md) |
-| 重复维护、删除残留与失效引用 | `[条件]` | [一致性](../../shared/standards/consistency.md) |
-| 文稿读取、工具结果和成品 | `[回查]` | [文稿工具](../../shared/tooling/documents.md)；TeX 另读[LaTeX 操作](../../shared/tooling/latex.md) |
-
-全文任务逐章通读正文、摘要、必要图表、脚注与附录，记录实际范围。局部任务读取指定位置及判断所需的上下文。文稿读取与截断处理依[文稿工具](../../shared/tooling/documents.md)。
-
-跨章、切换检查对象、中断后恢复或上下文压缩时，执行上下文协议中的刷新动作。保留已读章页与主要主张，完成通读后比较各章的职责和关系。
+全文审查覆盖授权范围内实际出现的检查对象，按表读取适用资料。
 
 ## 判定与交付
 
