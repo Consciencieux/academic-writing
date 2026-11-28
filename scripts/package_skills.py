@@ -283,14 +283,14 @@ def stage_all(root: Path, stage: Path) -> None:
         mapping = file_mapping(root, stage, name)
         links = mapping | entries if name == 'academic-writing' else mapping
         for source, destination in mapping.items():
-            data = source.read_bytes()
-            if source.suffix == '.md':
-                text = data.decode('utf-8-sig')
-                if source in entries:
-                    text = render_entry(root, source, destination, links, text)
-                else:
-                    text = rewrite_links(text, source, destination, links)
-                data = text.encode('utf-8')
+            if source in entries:
+                text = source.read_text(encoding='utf-8-sig')
+                data = render_entry(root, source, destination, links, text).encode('utf-8')
+            elif source.suffix == '.md':
+                text = source.read_bytes().decode('utf-8-sig')
+                data = rewrite_links(text, source, destination, links).encode('utf-8')
+            else:
+                data = source.read_bytes()
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(data)
     check_links(stage)

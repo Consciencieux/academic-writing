@@ -111,7 +111,11 @@ class RepositoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             out = root / 'out'
-            package.build(ROOT, out)
+            source = self.copy_source(temp)
+            for entry in package.entry_paths(source).values():
+                text = entry.read_text(encoding='utf-8')
+                entry.write_text(text, encoding='utf-8', newline='\r\n')
+            package.build(source, out)
             for name in package.EXECUTION + ('academic-writing-skills',):
                 dst = root / name
                 with zipfile.ZipFile(out / (name + '.zip')) as archive:
