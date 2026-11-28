@@ -13,9 +13,13 @@ description: 只读审查中文学术文稿。检查论文题名、章节命名�
 
 用户指定的范围决定本次检查对象。只读审查交付诊断；已授权的修订交给 Guide 执行。同一根因的表现合并为可实施的处理建议。
 
+<!-- EMBED:CORE -->
+
+<!-- EMBED:CTX -->
+
 ## 启动与完整读取
 
-先完整读取[成文核心](../../shared/core.md)、[上下文协议](../../shared/protocols/context.md)和[审查方法](references/review-methods.md)，明确文稿版本、授权范围及当前阅读位置。上下文协议在每项任务启动时加载，其中的刷新规则持续适用。
+若入口尚未嵌入，先完整读取[成文核心](../../shared/core.md)和[上下文协议](../../shared/protocols/context.md)；已内置时直接复用。随后完整读取[审查方法](references/review-methods.md)，明确文稿版本、授权范围及当前阅读位置。
 
 按当前检查对象选择下表资料，在相应检查开始前完整读取。一般全文审查读取全部适用标准，中文语言检查必须完整读取[语言标准](../../shared/standards/prose.md)。同一检查匹配多行时合并读取；从 Guide 交接的资源按上下文协议判断是否可以复用。
 
@@ -23,16 +27,16 @@ description: 只读审查中文学术文稿。检查论文题名、章节命名�
 
 ## 按检查对象加载
 
-| 检查对象 | 完整读取的材料 |
-| --- | --- |
-| 论文题名、目录、章节标题及其范围 | [组织](../../shared/standards/organization.md)、[语言](../../shared/standards/prose.md)；标题包含结论、比较或贡献时另读[证据](../../shared/standards/evidence.md) |
-| 中文句段、黑话、电报体、强调、否定与重复 | [语言](../../shared/standards/prose.md) |
-| 事实、推断、计算、评价、结论范围 | [证据](../../shared/standards/evidence.md) |
-| 章节职责、内容散落、篇幅、空栏目 | [组织](../../shared/standards/organization.md) |
-| 图表行列、长单元格、图注与实际呈现 | [图表](../../shared/standards/visuals.md)，中文部分使用语言标准 |
-| 引文、来源支持、引用系统与声明 | [引证](../../shared/standards/citations.md) |
-| 重复维护、删除残留与失效引用 | [一致性](../../shared/standards/consistency.md) |
-| 文稿读取、工具结果和成品 | [文稿工具](../../shared/tooling/documents.md)；TeX 另读[LaTeX 操作](../../shared/tooling/latex.md) |
+| 检查对象 | 依赖 | 完整读取的材料 |
+| --- | --- | --- |
+| 中文句段、黑话、电报体、否定、强调与元话语 | `[必需]` | [语言](../../shared/standards/prose.md)、[格式与元话语](../../shared/standards/prose-format.md) |
+| 论文题名、目录、章节标题及其范围 | `[条件]` | [标题](../../shared/standards/titles.md)、[语言](../../shared/standards/prose.md)；标题包含结论或贡献时另读[证据](../../shared/standards/evidence.md) |
+| 事实、推断、计算、评价、结论范围 | `[条件]` | [证据](../../shared/standards/evidence.md) |
+| 章节职责、内容散落、篇幅、空栏目 | `[条件]` | [组织](../../shared/standards/organization.md) |
+| 图表行列、长单元格、图注与实际呈现 | `[条件]` | [图表](../../shared/standards/visuals.md)，中文部分使用语言标准 |
+| 引文、来源支持、引用系统与声明 | `[条件]` | [引证](../../shared/standards/citations.md) |
+| 重复维护、删除残留与失效引用 | `[条件]` | [一致性](../../shared/standards/consistency.md) |
+| 文稿读取、工具结果和成品 | `[回查]` | [文稿工具](../../shared/tooling/documents.md)；TeX 另读[LaTeX 操作](../../shared/tooling/latex.md) |
 
 全文任务逐章通读正文、摘要、必要图表、脚注与附录，记录实际范围。局部任务读取指定位置及判断所需的上下文。文稿读取与截断处理依[文稿工具](../../shared/tooling/documents.md)。
 

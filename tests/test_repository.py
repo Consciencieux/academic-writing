@@ -41,6 +41,15 @@ class RepositoryTests(unittest.TestCase):
             path.write_text('---\nname: sample\ndescription: Example\n---\n' + 'An instruction.\n' * 510, encoding='utf-8')
             package.validate_entry(path, 'sample')
 
+    def test_missing_embed_marker_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'repo'
+            shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns('dist', '__pycache__', '.git'))
+            p = root / 'SKILL.md'
+            p.write_text(p.read_text(encoding='utf-8').replace('<!-- EMBED:CORE -->', ''), encoding='utf-8')
+            with self.assertRaisesRegex(package.PackageError, 'missing embed marker'):
+                package.validate_source(root)
+
     def test_bad_link_reports_target(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -98,7 +107,11 @@ class RepositoryTests(unittest.TestCase):
                 for role in roles:
                     base = dst / role
                     self.assertEqual((base / 'shared/core.md').read_bytes(), (ROOT / 'shared/core.md').read_bytes())
-                    self.assertIn('ORG-08', (base / 'shared/standards/organization.md').read_text(encoding='utf-8'))
+                    self.assertIn('ORG-08', (base / 'shared/standards/titles.md').read_text(encoding='utf-8'))
+                    entry_built = (base / 'SKILL.md').read_text(encoding='utf-8')
+                    self.assertIn('常驻成文核心', entry_built)
+                    self.assertIn('常驻读取要求', entry_built)
+                    self.assertNotIn('<!-- EMBED:', entry_built)
                     if role == 'academic-writing-guide':
                         self.assertTrue((base / 'references/headings.md').is_file())
                     sample = root / 'sample.md'

@@ -17,7 +17,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 EXECUTION = ('academic-writing-guide', 'academic-writing-audit')
 ALL_SKILLS = ('academic-writing',) + EXECUTION
-DOMAINS = ('evidence', 'organization', 'prose', 'visuals', 'citations', 'consistency')
+DOMAINS = ('evidence', 'organization', 'titles', 'prose', 'prose-format', 'visuals', 'citations', 'consistency')
 SCRIPTS = ('lint_tex.py', 'lint_text.py', 'language_checks.py')
 SKIP = {'.git', 'dist', '__pycache__', '.DS_Store', '.pytest_cache', '.venv'}
 RULE_ID = re.compile(r'^## ((?:EVID|ORG|PROSE|VIS|CITE|CONS)-\d{2})\b', re.M)
@@ -117,10 +117,41 @@ def standard_ids(root: Path) -> set[str]:
     return ids
 
 
-def validate_source(root: Path) -> None:
-    validate_entry(root / 'SKILL.md', 'academic-writing')
+def check_reachability(root: Path) -> None:
     for name in EXECUTION:
-        validate_entry(root / 'skills' / name / 'SKILL.md', name)
+        entry = (root / 'skills' / name / 'SKILL.md').resolve()
+        refs_dir = (root / 'skills' / name / 'references').resolve()
+        if not refs_dir.is_dir():
+            continue
+        pending = [entry]
+        seen: set[Path] = set()
+        while pending:
+            cur = pending.pop()
+            if cur in seen or not cur.is_file() or cur.suffix != '.md':
+                continue
+            seen.add(cur)
+            def collect(m):
+                u = urlsplit(m[1])
+                if not u.scheme and not u.netloc and u.path:
+                    t = local_target(cur, u.path)
+                    if t.is_file() and t not in seen:
+                        pending.append(t)
+                return m[0]
+            rewrite_outside_fences(cur.read_text(encoding='utf-8'), collect)
+        for ref in files(refs_dir):
+            if ref.suffix == '.md' and ref.resolve() not in seen:
+                raise PackageError(f'{ref}: unreachable reference file')
+
+
+def validate_source(root: Path) -> None:
+    for entry_path, name in [(root / 'SKILL.md', 'academic-writing')] + [
+        (root / 'skills' / n / 'SKILL.md', n) for n in EXECUTION
+    ]:
+        validate_entry(entry_path, name)
+        entry_text = entry_path.read_text(encoding='utf-8-sig')
+        for marker in ('<!-- EMBED:CORE -->', '<!-- EMBED:CTX -->'):
+            if marker not in entry_text:
+                raise PackageError(f'{entry_path}: missing embed marker {marker}')
     for resource in ('LICENSE', 'shared/core.md', 'shared/protocols/context.md'):
         if not (root / resource).is_file():
             raise PackageError(f'Missing resource: {resource}')
@@ -129,6 +160,7 @@ def validate_source(root: Path) -> None:
             raise PackageError(f'Missing script: {script}')
     standard_ids(root)
     check_links(root)
+    check_reachability(root)
 
 
 def file_mapping(root: Path, stage: Path, name: str) -> dict[Path, Path]:
@@ -165,6 +197,17 @@ def rewrite_links(text: str, source: Path, destination: Path,
     return rewrite_outside_fences(text, replace)
 
 
+
+def embed_baseline(text: str, core_text: str, ctx_text: str) -> str:
+    if '<!-- EMBED:CORE -->' in text:
+        block = '## 常驻成文核心（构建时已嵌入，无需另读 core.md）\n\n' + core_text.strip() + '\n'
+        text = text.replace('<!-- EMBED:CORE -->', block, 1)
+    if '<!-- EMBED:CTX -->' in text:
+        ctx_head = ctx_text.split('## 任务材料')[0].strip()
+        block = '## 常驻读取要求（构建时已嵌入；任务材料与刷新事件按需回查 context.md）\n\n' + ctx_head + '\n'
+        text = text.replace('<!-- EMBED:CTX -->', block, 1)
+    return text
+
 def stage_all(root: Path, stage: Path) -> None:
     entries = {root / 'SKILL.md': stage / 'academic-writing/SKILL.md'}
     entries.update({root / 'skills' / n / 'SKILL.md': stage / n / 'SKILL.md'
@@ -175,6 +218,13 @@ def stage_all(root: Path, stage: Path) -> None:
             data = source.read_bytes()
             if source.suffix == '.md':
                 text = rewrite_links(data.decode('utf-8'), source, destination, entries | mapping)
+                if source in entries:
+                    core_path = root / 'shared/core.md'
+                    ctx_path = root / 'shared/protocols/context.md'
+                    core_text = rewrite_links(core_path.read_text(encoding='utf-8'), core_path, destination, entries | mapping)
+                    ctx_head_raw = ctx_path.read_text(encoding='utf-8').split('## 任务材料')[0].strip()
+                    ctx_text = rewrite_links(ctx_head_raw, ctx_path, destination, entries | mapping)
+                    text = embed_baseline(text, core_text, ctx_text)
                 data = text.encode('utf-8')
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(data)

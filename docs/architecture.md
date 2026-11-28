@@ -40,3 +40,7 @@ scripts/lint_tex.py 与 scripts/lint_text.py 共用 language_checks.py。抽象�
 
 Skill 格式依据 [Agent Skills 规范](https://agentskills.io/specification)。YAML 解析使用 [PyYAML](https://pyyaml.org/wiki/PyYAMLDocumentation)。仓库改动见 [CONTRIBUTING.md](../CONTRIBUTING.md)。写作质量评估见 [evals/README.md](../evals/README.md)。
 
+## 重构说明
+
+- 标题标准（`ORG-04`、`ORG-08`）已独立为 `shared/standards/titles.md`，数据叙述与元话语（`PROSE-07`–`PROSE-10`）已独立为 `shared/standards/prose-format.md`。
+- `scripts/package_skills.py` 在构建阶段自动将 `shared/core.md` 与 `shared/protocols/context.md` 基础读取协议嵌入各入口 `SKILL.md`，并校验嵌入标记与引用可达性。
